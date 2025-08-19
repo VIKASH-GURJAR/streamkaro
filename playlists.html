@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StreamIt - Playlists</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  .video-frame iframe { width: 100% !important; height: 100% !important; }
+  .playlist-video { margin-bottom: 1rem; }
+</style>
+</head>
+<body class="bg-gray-100 text-gray-900">
+
+<!-- Navbar -->
+<nav class="flex justify-between items-center p-3 bg-white shadow-md sticky top-0 z-50">
+  <div class="text-lg font-bold">🎬 StreamIt</div>
+  <div class="flex gap-3">
+    <a href="home.html" class="px-3 py-1 bg-blue-600 text-white rounded text-sm">Home</a>
+    <a href="delete.html" class="px-3 py-1 bg-red-600 text-white rounded text-sm">Deleted</a>
+  </div>
+</nav>
+
+<div class="p-3">
+  <!-- Create Playlist -->
+  <div class="mb-4">
+    <input type="text" id="newPlaylistName" placeholder="New Playlist Name" 
+           class="px-3 py-1 border rounded w-full mb-2">
+    <button id="createPlaylistBtn" class="px-3 py-1 bg-green-600 text-white rounded w-full">Create Playlist</button>
+  </div>
+
+  <!-- Playlists -->
+  <h2 class="text-lg font-bold mb-2">Your Playlists</h2>
+  <div id="playlistsContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+
+  <!-- Playlist Videos -->
+  <div id="playlistVideosContainer" class="mt-6"></div>
+</div>
+
+<script>
+let playlists = JSON.parse(localStorage.getItem("playlists")) || [];
+const playlistAdd = JSON.parse(localStorage.getItem("playlistAdd")) || null;
+
+const playlistsContainer = document.getElementById("playlistsContainer");
+const playlistVideosContainer = document.getElementById("playlistVideosContainer");
+
+// Clean iframe for mobile
+function cleanIframe(iframeHtml) {
+  return iframeHtml.replace(/width="\d+"/gi, 'width="100%"')
+                   .replace(/height="\d+"/gi, 'height="100%"');
+}
+
+// Save playlists
+function savePlaylists() {
+  localStorage.setItem("playlists", JSON.stringify(playlists));
+}
+
+// Load playlists
+function loadPlaylists() {
+  playlistsContainer.innerHTML = "";
+  playlists.forEach((pl, index) => {
+    const div = document.createElement("div");
+    div.className = "bg-white p-2 rounded shadow flex justify-between items-center";
+    div.innerHTML = `
+      <span class="font-semibold cursor-pointer" data-index="${index}">${pl.name} (${pl.videos.length})</span>
+      <button class="bg-red-500 text-white px-2 py-1 rounded delete-playlist-btn" data-index="${index}">Delete</button>
+    `;
+    playlistsContainer.appendChild(div);
+  });
+}
+loadPlaylists();
+
+// Create new playlist
+document.getElementById("createPlaylistBtn").addEventListener("click", () => {
+  const name = document.getElementById("newPlaylistName").value.trim();
+  if (!name) return alert("Enter playlist name");
+  if (playlists.some(p => p.name === name)) return alert("Playlist already exists");
+
+  playlists.push({name: name, videos: []});
+  savePlaylists();
+  loadPlaylists();
+  document.getElementById("newPlaylistName").value = "";
+});
+
+// Event delegation for playlists
+playlistsContainer.addEventListener("click", function(e) {
+  const index = e.target.dataset.index;
+  if (e.target.classList.contains("delete-playlist-btn")) {
+    if (!confirm("Delete playlist?")) return;
+    playlists.splice(index,1);
+    savePlaylists();
+    loadPlaylists();
+    playlistVideosContainer.innerHTML = "";
+    return;
+  }
+
+  // Click on playlist name → show videos
+  if (index !== undefined && e.target.tagName === "SPAN") {
+    displayPlaylistVideos(index);
+  }
+});
+
+// Display playlist videos
+function displayPlaylistVideos(index) {
+  const pl = playlists[index];
+  playlistVideosContainer.innerHTML = `<h3 class="text-lg font-bold mb-2">Playlist: ${pl.name}</h3>`;
+  pl.videos.forEach((video, vidIndex) => {
+    const div = document.createElement("div");
+    div.className = "bg-white p-2 rounded shadow playlist-video";
+    div.innerHTML = `
+      <div class="aspect-video video-frame mb-1">${cleanIframe(video.iframe)}</div>
+      <div class="flex justify-between items-center">
+        <span class="font-semibold truncate">${video.title}</span>
+        <button class="bg-red-500 text-white px-2 py-1 rounded remove-video-btn" data-vidindex="${vidIndex}" data-plindex="${index}">Remove</button>
+      </div>
+    `;
+    playlistVideosContainer.appendChild(div);
+  });
+}
+
+// Remove video from playlist
+playlistVideosContainer.addEventListener("click", function(e) {
+  if (e.target.classList.contains("remove-video-btn")) {
+    const plIndex = parseInt(e.target.dataset.plindex);
+    const vidIndex = parseInt(e.target.dataset.vidindex);
+    playlists[plIndex].videos.splice(vidIndex,1);
+    savePlaylists();
+    displayPlaylistVideos(plIndex);
+    loadPlaylists();
+  }
+});
+
+// Add video from home.html (playlistAdd)
+if (playlistAdd) {
+  const plName = prompt("Select playlist to add video:\n" + playlists.map(p=>p.name).join("\n"));
+  const plIndex = playlists.findIndex(p => p.name === plName);
+  if (plIndex !== -1) {
+    playlists[plIndex].videos.push(playlistAdd);
+    savePlaylists();
+    alert("Video added to playlist: " + plName);
+    localStorage.removeItem("playlistAdd");
+  }
+}
+</script>
+
+</body>
+</html>

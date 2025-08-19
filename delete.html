@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StreamIt - Deleted Videos</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  .video-frame iframe {
+    width: 100% !important;
+    height: 100% !important;
+  }
+  .btn { cursor: pointer; }
+</style>
+</head>
+<body class="bg-gray-100 text-gray-900">
+
+<!-- Navbar -->
+<nav class="flex justify-between items-center p-3 bg-white shadow-md sticky top-0 z-50">
+  <div class="text-lg font-bold">🎬 StreamIt</div>
+  <div class="flex gap-3">
+    <a href="home.html" class="px-3 py-1 bg-blue-600 text-white rounded text-sm">Home</a>
+  </div>
+</nav>
+
+<h1 class="text-xl font-semibold p-3">Deleted Videos</h1>
+
+<div id="deletedContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 p-3"></div>
+
+<script>
+let videos = JSON.parse(localStorage.getItem("videos")) || [];
+let deletedVideos = JSON.parse(localStorage.getItem("deletedVideos")) || [];
+
+const container = document.getElementById("deletedContainer");
+
+// Remove fixed width/height from iframe
+function cleanIframe(iframeHtml) {
+  return iframeHtml.replace(/width="\d+"/gi, 'width="100%"')
+                   .replace(/height="\d+"/gi, 'height="100%"');
+}
+
+// Load deleted videos
+function loadDeleted() {
+  container.innerHTML = "";
+  if (deletedVideos.length === 0) {
+    container.innerHTML = `<p class="text-gray-500 text-center col-span-full">No deleted videos</p>`;
+    return;
+  }
+
+  deletedVideos.forEach((video, index) => {
+    const div = document.createElement("div");
+    div.className = "bg-white rounded-lg shadow overflow-hidden relative";
+
+    div.innerHTML = `
+      <div class="aspect-video video-frame">
+        ${cleanIframe(video.iframe)}
+      </div>
+      <div class="p-2 flex flex-col gap-2">
+        <h3 class="font-semibold text-sm truncate">${video.title}</h3>
+        <div class="flex gap-2">
+          <button class="restore-btn flex-1 px-3 py-1 bg-green-600 text-white rounded text-sm">Restore</button>
+          <button class="delete-forever-btn flex-1 px-3 py-1 bg-red-600 text-white rounded text-sm">Delete Forever</button>
+        </div>
+      </div>
+    `;
+    div.dataset.index = index;
+    container.appendChild(div);
+  });
+}
+
+// Event delegation for buttons
+container.addEventListener("click", function(e) {
+  const parent = e.target.closest("div[data-index]");
+  if (!parent) return;
+  const index = parseInt(parent.dataset.index);
+
+  if (e.target.classList.contains("restore-btn")) {
+    videos.push(deletedVideos[index]);
+    localStorage.setItem("videos", JSON.stringify(videos));
+    deletedVideos.splice(index, 1);
+    localStorage.setItem("deletedVideos", JSON.stringify(deletedVideos));
+    loadDeleted();
+  }
+
+  if (e.target.classList.contains("delete-forever-btn")) {
+    if (!confirm("Are you sure you want to permanently delete this video?")) return;
+    deletedVideos.splice(index, 1);
+    localStorage.setItem("deletedVideos", JSON.stringify(deletedVideos));
+    loadDeleted();
+  }
+});
+
+// Initial load
+loadDeleted();
+</script>
+
+</body>
+</html>

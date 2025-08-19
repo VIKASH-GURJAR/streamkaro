@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>StreamIt - Upload</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50 min-h-screen text-gray-900">
+  <!-- NAV -->
+  <header class="bg-white shadow sticky top-0 z-40">
+    <div class="max-w-xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="text-2xl font-bold">🎬 StreamIt</div>
+        <a href="home.html" class="text-sm ml-2 text-blue-600">Home</a>
+      </div>
+      <div class="text-sm text-gray-600">Upload / Edit Video</div>
+    </div>
+  </header>
+
+  <main class="max-w-xl mx-auto p-4">
+    <h1 id="pageTitle" class="text-xl font-semibold mb-3">Upload Video</h1>
+
+    <section class="bg-white rounded-lg shadow p-4">
+      <label class="block text-sm font-medium mb-1">Video Title</label>
+      <input id="title" type="text" placeholder="Your video title"
+             class="w-full px-3 py-2 border rounded mb-3" />
+
+      <label class="block text-sm font-medium mb-1">Tag(s)</label>
+      <input id="tag" type="text" placeholder="e.g. music, tutorial (comma separated)"
+             class="w-full px-3 py-2 border rounded mb-3" />
+
+      <label class="block text-sm font-medium mb-1">Iframe Code (paste the full &lt;iframe&gt; code)</label>
+      <textarea id="iframeInput" rows="5" placeholder='<iframe src="..." allowfullscreen></iframe>'
+                class="w-full px-3 py-2 border rounded mb-3 font-mono text-xs"></textarea>
+
+      <div class="mb-3">
+        <button id="previewBtn" class="px-3 py-2 bg-gray-100 rounded mr-2">Preview</button>
+        <button id="clearPreviewBtn" class="px-3 py-2 bg-red-50 text-red-600 rounded">Clear</button>
+      </div>
+
+      <label class="block text-sm font-medium mb-1">Preview</label>
+      <div id="preview" class="bg-black rounded overflow-hidden aspect-video mb-3 flex items-center justify-center">
+        <div class="text-sm text-gray-300 p-3">Preview will appear here when you paste iframe code</div>
+      </div>
+
+      <div class="flex gap-2">
+        <button id="saveBtn" class="flex-1 px-4 py-2 bg-blue-600 text-white rounded font-medium">Save Upload</button>
+        <button id="cancelBtn" class="flex-1 px-4 py-2 bg-gray-200 rounded">Cancel</button>
+      </div>
+    </section>
+
+    <p class="text-xs text-gray-500 mt-3">
+      Note: This demo stores videos in your browser (`localStorage`). Uploaded videos are represented by iframe snippets (so you can embed YouTube or other iframe-hosted players).
+    </p>
+  </main>
+
+  <script>
+    // === helpers ===
+    const qs = (sel) => document.querySelector(sel);
+
+    function renderPreview(html) {
+      const preview = qs('#preview');
+      if (!html || html.trim() === '') {
+        preview.innerHTML = '<div class="text-sm text-gray-300 p-3">Preview will appear here when you paste iframe code</div>';
+        return;
+      }
+      // Basic sanity — allow iframe markup only
+      // NOTE: we trust the user's iframe in this demo (no server sanitization).
+      preview.innerHTML = html;
+    }
+
+    function genId() {
+      return Date.now().toString() + Math.floor(Math.random() * 1000);
+    }
+
+    // === page logic ===
+    document.addEventListener('DOMContentLoaded', () => {
+      let videos = JSON.parse(localStorage.getItem('videos')) || [];
+
+      const titleInput = qs('#title');
+      const tagInput = qs('#tag');
+      const iframeInput = qs('#iframeInput');
+      const saveBtn = qs('#saveBtn');
+      const cancelBtn = qs('#cancelBtn');
+      const previewBtn = qs('#previewBtn');
+      const clearPreviewBtn = qs('#clearPreviewBtn');
+      const pageTitle = qs('#pageTitle');
+
+      // Check if we're editing an existing video (home.html should store editingVideo before redirect)
+      const editingJson = localStorage.getItem('editingVideo');
+      let editing = null;
+      if (editingJson) {
+        try {
+          editing = JSON.parse(editingJson);
+        } catch (e) {
+          editing = null;
+        }
+      }
+
+      if (editing) {
+        pageTitle.textContent = 'Edit Upload';
+        titleInput.value = editing.title || '';
+        tagInput.value = editing.tag || '';
+        iframeInput.value = editing.iframe || '';
+        renderPreview(editing.iframe || '');
+      }
+
+      previewBtn.addEventListener('click', () => {
+        renderPreview(iframeInput.value);
+      });
+
+      clearPreviewBtn.addEventListener('click', () => {
+        iframeInput.value = '';
+        renderPreview('');
+      });
+
+      cancelBtn.addEventListener('click', () => {
+        // clear any editing marker (we won't apply changes)
+        localStorage.removeItem('editingVideo');
+        window.location.href = 'home.html';
+      });
+
+      saveBtn.addEventListener('click', () => {
+        const iframe = iframeInput.value.trim();
+        const title = titleInput.value.trim();
+        const tag = tagInput.value.trim();
+
+        if (!title) {
+          alert('Please enter a video title.');
+          return;
+        }
+        if (!iframe) {
+          if (!confirm('Iframe is empty. Do you want to save without iframe?')) {
+            return;
+          }
+        }
+
+        // Very basic check for iframe tag
+        const looksLikeIframe = iframe.toLowerCase().includes('<iframe');
+        if (!looksLikeIframe) {
+          // allow saving, but warn user
+          if (!confirm('No <iframe> tag detected. Are you sure you want to save this?')) return;
+        }
+
+        if (editing) {
+          // Try to replace the original video object by id (best) or fallback to matching iframe+title
+          const editingId = editing.id || null;
+          let idx = -1;
+          if (editingId) {
+            idx = videos.findIndex(v => v.id && v.id === editingId);
+          }
+          if (idx === -1) {
+            idx = videos.findIndex(v => v.iframe === editing.iframe && v.title === editing.title);
+          }
+
+          const updated = {
+            id: editingId || genId(),
+            iframe,
+            title,
+            tag
+          };
+
+          if (idx !== -1) {
+            videos[idx] = updated;
+          } else {
+            videos.push(updated); // fallback: insert as new if not found
+          }
+        } else {
+          // New upload
+          const newVideo = {
+            id: genId(),
+            iframe,
+            title,
+            tag
+          };
+          videos.push(newVideo);
+        }
+
+        // persist
+        localStorage.setItem('videos', JSON.stringify(videos));
+        // remove editing marker
+        localStorage.removeItem('editingVideo');
+
+        // go back to home (which will display newly uploaded video)
+        window.location.href = 'home.html';
+      });
+    });
+  </script>
+</body>
+</html>

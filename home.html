@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StreamIt - Home</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  .video-frame iframe { width: 100% !important; height: 100% !important; }
+  .video-menu { display: none; position: absolute; top: 30px; right: 5px; background: white; z-index: 50; border-radius: 0.25rem; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
+  .video-menu.active { display: block; }
+</style>
+</head>
+<body class="bg-gray-100 text-gray-900">
+
+<!-- Navbar -->
+<nav class="flex flex-wrap gap-2 justify-between items-center p-3 bg-white shadow-md sticky top-0 z-50">
+  <div class="text-lg font-bold">🎬 StreamIt</div>
+  <input type="text" id="searchInput" placeholder="Search..."
+         class="flex-1 min-w-[150px] px-3 py-1 border rounded-lg text-sm sm:w-1/2">
+  <button id="menuBtn" class="px-3 py-1 bg-gray-200 rounded">☰</button>
+</nav>
+
+<!-- Top Menu Popup -->
+<div id="menuPopup" class="fixed top-14 right-4 bg-white shadow-lg rounded-lg p-3" style="display:none;">
+  <a href="upload.html" class="block px-3 py-2 hover:bg-gray-100 rounded">Upload</a>
+  <a href="playlists.html" class="block px-3 py-2 hover:bg-gray-100 rounded">Playlists</a>
+  <a href="delete.html" class="block px-3 py-2 hover:bg-gray-100 rounded">Deleted Videos</a>
+</div>
+
+<!-- Video Player -->
+<div id="playerContainer" class="w-full bg-black aspect-video video-frame"></div>
+
+<!-- Recommendations -->
+<h2 class="text-lg font-bold p-3">Recommended</h2>
+<div id="videosContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 p-3"></div>
+
+<script>
+let videos = JSON.parse(localStorage.getItem("videos")) || [];
+let deletedVideos = JSON.parse(localStorage.getItem("deletedVideos")) || [];
+
+// Randomize videos
+videos = videos.sort(() => Math.random() - 0.5);
+
+const player = document.getElementById("playerContainer");
+const videosContainer = document.getElementById("videosContainer");
+const searchInput = document.getElementById("searchInput");
+
+function cleanIframe(iframeHtml) {
+  return iframeHtml.replace(/width="\d+"/gi, 'width="100%"')
+                   .replace(/height="\d+"/gi, 'height="100%"');
+}
+
+// Load videos
+function loadVideos(filter="") {
+  videosContainer.innerHTML = "";
+  let filtered = videos.filter(v =>
+    v.title.toLowerCase().includes(filter.toLowerCase()) ||
+    v.tag.toLowerCase().includes(filter.toLowerCase())
+  );
+  filtered.forEach((video, index) => {
+    let div = document.createElement("div");
+    div.className = "bg-white rounded-lg shadow overflow-hidden relative";
+
+    div.innerHTML = `
+      <div class="aspect-video w-full video-frame cursor-pointer" data-index="${index}">
+        ${cleanIframe(video.iframe)}
+      </div>
+      <div class="flex justify-between items-center px-2 py-2">
+        <h3 class="font-semibold text-sm truncate">${video.title}</h3>
+        <button class="dots-btn text-xl" data-index="${index}">⋮</button>
+      </div>
+      <div class="video-menu" data-index="${index}">
+        <button class="block px-2 py-1 hover:bg-gray-100 w-full text-left delete-btn">Delete</button>
+        <button class="block px-2 py-1 hover:bg-gray-100 w-full text-left edit-btn">Edit Upload</button>
+        <button class="block px-2 py-1 hover:bg-gray-100 w-full text-left playlist-btn">Add to Playlist</button>
+      </div>
+    `;
+    videosContainer.appendChild(div);
+  });
+}
+
+// Play video
+videosContainer.addEventListener("click", function(e) {
+  const frameDiv = e.target.closest(".video-frame");
+  if (frameDiv) {
+    const idx = frameDiv.dataset.index;
+    playVideo(videos[idx].iframe);
+  }
+});
+
+// Event delegation for 3-dot button
+videosContainer.addEventListener("click", function(e) {
+  if (e.target.classList.contains("dots-btn")) {
+    e.stopPropagation();
+    const index = e.target.dataset.index;
+    // Hide all other menus
+    document.querySelectorAll(".video-menu").forEach(menu => {
+      if (menu.dataset.index !== index) menu.classList.remove("active");
+    });
+    // Toggle this menu
+    const menu = document.querySelector(`.video-menu[data-index='${index}']`);
+    menu.classList.toggle("active");
+  }
+
+  if (e.target.classList.contains("delete-btn")) {
+    const index = e.target.closest(".video-menu").dataset.index;
+    deletedVideos.push(videos[index]);
+    localStorage.setItem("deletedVideos", JSON.stringify(deletedVideos));
+    videos.splice(index, 1);
+    localStorage.setItem("videos", JSON.stringify(videos));
+    loadVideos();
+  }
+
+  if (e.target.classList.contains("edit-btn")) {
+    const index = e.target.closest(".video-menu").dataset.index;
+    localStorage.setItem("editingVideo", JSON.stringify(videos[index]));
+    window.location.href = "upload.html";
+  }
+
+  if (e.target.classList.contains("playlist-btn")) {
+    const index = e.target.closest(".video-menu").dataset.index;
+    localStorage.setItem("playlistAdd", JSON.stringify(videos[index]));
+    window.location.href = "playlists.html";
+  }
+});
+
+// Close menus if clicking outside
+document.addEventListener("click", () => {
+  document.querySelectorAll(".video-menu").forEach(el => el.classList.remove("active"));
+});
+
+// Play video function
+function playVideo(iframe) {
+  player.innerHTML = cleanIframe(iframe);
+}
+
+// Search
+searchInput.addEventListener("input", (e) => loadVideos(e.target.value));
+
+// Initial load
+if (videos.length > 0) playVideo(videos[0].iframe);
+loadVideos();
+
+// Top menu toggle
+document.getElementById("menuBtn").addEventListener("click", () => {
+  const menu = document.getElementById("menuPopup");
+  menu.style.display = menu.style.display === "block" ? "none" : "block";
+});
+</script>
+
+</body>
+</html>
